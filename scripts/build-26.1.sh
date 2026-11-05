@@ -101,7 +101,7 @@ dependencies {
     def fb = file("libs/${project.flashback_jar}")
     if (fb.exists()) { compileOnly files(fb) }
     // Télémétrie : posthog shadé + MixinExtras pour @WrapOperation (annotation au compile).
-    implementation "com.posthog.java:posthog:1.1.1"
+    implementation "com.posthog.java:posthog:1.2.0"
     compileOnly "io.github.llamalad7:mixinextras-common:0.5.4"
 }
 
@@ -120,10 +120,10 @@ java {
 
 jar { from('LICENSE') { rename { "${it}_${project.archives_base_name}" } } }
 
-// Télémétrie : posthog 1.1.1 est un fat-jar (deps sous com.posthog.java.shaded.*) → relocaliser
+// Télémétrie : posthog 1.2.0 est un fat-jar (deps sous com.posthog.java.shaded.*) → relocaliser
 // le seul préfixe com.posthog capture tout. remapJar prend la sortie du shadowJar en entrée.
 // 26.1 = mappings Mojang, AUCUN remapJar Loom → le shadowJar EST le jar final.
-// posthog 1.1.1 est un fat-jar (deps sous com.posthog.java.shaded.*) → relocaliser com.posthog suffit.
+// posthog 1.2.0 est un fat-jar (deps sous com.posthog.java.shaded.*) → relocaliser com.posthog suffit.
 tasks.named('shadowJar') {
     configurations = [project.configurations.runtimeClasspath]
     dependencies { include(dependency('com.posthog.java:posthog')) }
