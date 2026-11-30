@@ -3,14 +3,19 @@
 # Évite le drift manuel entre les deux branches : on adapte mécaniquement les
 # noms yarn → mojang et on utilise un build.gradle + gradle.properties spécifique.
 #
-# Usage : ./scripts/build-26.1.sh
+# Usage : ./scripts/build-26.1.sh [gradle-args…]
+#   ./scripts/build-26.1.sh
+#   ./scripts/build-26.1.sh -Pdistribution=curseforge
 # Output : /tmp/FlashbackTurbo-26.1/build/libs/flashbackturbo-X.Y.Z.jar
+# Extra Gradle args are forwarded as-is. A normal invocation (no args) is unchanged.
 
 set -euo pipefail
 
+GRADLE_EXTRA=("${@}")
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FORK="/tmp/FlashbackTurbo-26.1"
-JAVA25=/opt/homebrew/Cellar/openjdk/25.0.2/libexec/openjdk.jdk/Contents/Home
+JAVA25="${JAVA_HOME:-/opt/homebrew/Cellar/openjdk/25.0.2/libexec/openjdk.jdk/Contents/Home}"
 
 echo "[26.1] reset fork dir → $FORK"
 rm -rf "$FORK"
@@ -27,7 +32,7 @@ if [[ ! -f libs/Flashback-0.40.0-for-MC26.1.jar ]]; then
 fi
 
 echo "[26.1] remapping yarn → mojang in source"
-find src/main/java -name "*.java" -print0 | xargs -0 sed -i '' \
+find src/main/java -name "*.java" -print0 | xargs -0 sed -i.bak \
     -e 's|net.minecraft.client.texture.NativeImage|com.mojang.blaze3d.platform.NativeImage|g' \
     -e 's|net.minecraft.util.math.Vec3d|net.minecraft.world.phys.Vec3|g' \
     -e 's|net.minecraft.client.MinecraftClient|net.minecraft.client.Minecraft|g' \
@@ -64,7 +69,7 @@ open(p,'w').write(s)
 PY
 
 # SavingExportScreen : render(GuiGraphicsExtractor) → extractRenderState(GuiGraphicsExtractor)
-sed -i '' 's|public void render(GuiGraphicsExtractor|public void extractRenderState(GuiGraphicsExtractor|g' \
+sed -i.bak 's|public void render(GuiGraphicsExtractor|public void extractRenderState(GuiGraphicsExtractor|g' \
     src/main/java/fr/zeffut/flashbackturbo/gui/SavingExportScreen.java 2>/dev/null || true
 
 # build.gradle pour Loom 1.15-SNAPSHOT + Java 25 + pas de mappings dep
@@ -118,6 +123,23 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
+// Build CurseForge sans updater : ./scripts/build-26.1.sh -Pdistribution=curseforge
+// La build par défaut (Modrinth/GitHub) est inchangée et inclut update/**.
+def curseForgeDist = findProperty('distribution') == 'curseforge'
+sourceSets {
+    main {
+        java {
+            if (curseForgeDist) {
+                srcDir 'src/curseforge/java'
+                exclude { FileTreeElement e ->
+                    def abs = e.file.canonicalPath.replace('\\', '/')
+                    abs.contains('/src/main/java/') && abs.contains('/update/')
+                }
+            }
+        }
+    }
+}
+
 jar { from('LICENSE') { rename { "${it}_${project.archives_base_name}" } } }
 
 // Télémétrie : posthog 1.1.1 est un fat-jar (deps sous com.posthog.java.shaded.*) → relocaliser
@@ -161,10 +183,12 @@ d['depends']['java'] = '>=25'
 with open(p,'w') as f: json.dump(d, f, indent=2)
 PY
 
+find src/main/java -name '*.bak' -delete
+
 echo "[26.1] building (Loom 1.15-SNAPSHOT, JDK 25)"
 # Tests déjà validés dans le build principal 1.21.x ; le fork 26.1 est une distribution mécanique
 # (pas de JUnit dans son build.gradle) → on exclut la compilation/exécution des tests.
-JAVA_HOME=$JAVA25 ./gradlew clean build shadowJar -x test -x compileTestJava --no-daemon 2>&1 | tail -15
+JAVA_HOME=$JAVA25 ./gradlew clean build shadowJar -x test -x compileTestJava --no-daemon "${GRADLE_EXTRA[@]}" 2>&1 | tail -20
 
 # Le jar shadé (-shadow) est l'artefact final ; on le renomme sans classifier pour la publication.
 SHADOW=$(ls -t build/libs/flashbackturbo-*-shadow.jar 2>/dev/null | head -1)
