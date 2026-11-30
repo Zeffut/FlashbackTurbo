@@ -28,6 +28,27 @@ repositories {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
+    // Minecraft 26.2 depends on Mojang-forked LWJGL artifacts such as
+    // org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3, which are hosted on
+    // libraries.minecraft.net and not on Maven Central. Loom later adds an
+    // exclusive-content repository named MavenCentralLWJGL that would otherwise
+    // hide this repo for the org.lwjgl group. Declaring that reserved name here
+    // first skips Loom's lock, so the Mojang forks stay resolvable.
+    maven {
+        name = 'MinecraftLibraries'
+        url = 'https://libraries.minecraft.net/'
+        content { includeGroup 'org.lwjgl' }
+        metadataSources {
+            mavenPom()
+            artifact()
+            ignoreGradleMetadataRedirection()
+        }
+    }
+    maven {
+        name = 'MavenCentralLWJGL'
+        url = 'https://repo.maven.apache.org/maven2/'
+        content { includeGroup 'org.lwjgl' }
+    }
 }
 
 dependencies {
@@ -87,6 +108,33 @@ java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
 }
+
+// Build CurseForge sans updater : ./gradlew build -Pdistribution=curseforge
+// La build par défaut (Modrinth/GitHub) est inchangée et inclut update/**.
+def curseForgeDist = findProperty('distribution') == 'curseforge'
+sourceSets {
+    main {
+        java {
+            if (curseForgeDist) {
+                srcDir 'src/curseforge/java'
+                // L'exclude par motif s'applique à tous les srcDir, y compris le stub.
+                // On filtre donc sur le chemin absolu de src/main/java uniquement.
+                exclude { FileTreeElement e ->
+                    def abs = e.file.canonicalPath.replace('\\', '/')
+                    abs.contains('/src/main/java/') && abs.contains('/update/')
+                }
+            }
+        }
+    }
+    test {
+        java {
+            if (curseForgeDist) {
+                exclude 'fr/zeffut/flashbackturbo/update/**'
+            }
+        }
+    }
+}
+
 
 test {
     useJUnitPlatform()
