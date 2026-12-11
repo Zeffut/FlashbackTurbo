@@ -4,7 +4,7 @@ import java.util.zip.ZipFile
 import java.util.jar.JarFile
 
 plugins {
-    id 'fabric-loom' version '1.16.2'
+    id 'fabric-loom' version '1.19.7'
     id 'com.gradleup.shadow' version '9.2.2'
     id 'maven-publish'
 }
@@ -177,7 +177,7 @@ tasks.register('verifyRuntimeJarNames') {
 
 tasks.register('verifyFlashbackDependency') {
     group = 'verification'
-    description = 'Verifies the exact Flashback 0.43.4 / Minecraft 26.3 compile-only dependency.'
+    description = 'Verifies the exact Flashback 0.50.0 / Minecraft 26.4 compile-only dependency.'
     inputs.file("libs/${project.flashback_jar}")
     doLast {
         def dependency = file("libs/${project.flashback_jar}")
@@ -195,10 +195,10 @@ tasks.register('verifyFlashbackDependency') {
             if (metadata.id != 'flashback' || metadata.version != project.flashback_version) {
                 throw new GradleException("Expected Flashback ${project.flashback_version}, found ${metadata.id} ${metadata.version}")
             }
-            // Flashback 0.43.4 declares the interval >26.2 <26.4, which includes 26.3.
+            // Flashback 0.50.0 declares the interval >26.3 <26.5, which includes 26.4.
             def minecraftRange = metadata.depends.minecraft as String
-            if (!(minecraftRange.contains('>26.2') && minecraftRange.contains('<26.4'))) {
-                throw new GradleException("${dependency.name} does not declare Minecraft 26.3 compatibility: ${minecraftRange}")
+            if (!(minecraftRange.contains('>26.3') && minecraftRange.contains('<26.5'))) {
+                throw new GradleException("${dependency.name} does not declare Minecraft 26.4 compatibility: ${minecraftRange}")
             }
         }
     }
