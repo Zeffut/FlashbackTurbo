@@ -48,6 +48,8 @@ public final class Telemetry {
             superProps = DeviceProfile.collect();
             client = new PostHog.Builder(API_KEY).host(HOST).build();
             Runtime.getRuntime().addShutdownHook(new Thread(Telemetry::shutdown, "fbt-telemetry-shutdown"));
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                minecraft -> GpuInfo.captureFromGl());
             capture("fbt_mod_loaded", null);
             FlashbackTurboClient.LOGGER.info("[telemetry] initialisée (anonyme, host={})", HOST);
         } catch (Throwable t) {
