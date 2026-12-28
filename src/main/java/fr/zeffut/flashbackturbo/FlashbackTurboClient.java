@@ -18,8 +18,5 @@ public class FlashbackTurboClient implements ClientModInitializer {
         fr.zeffut.flashbackturbo.telemetry.Telemetry.init();
         // AutoUpdate : mise à jour silencieuse des mods Zeffut via Modrinth (thread daemon, lock global).
         fr.zeffut.flashbackturbo.update.UpdateService.start();
-        // H11 : capturer le vendor/renderer GL une seule fois, sur le thread client (contexte GL courant).
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client ->
-            fr.zeffut.flashbackturbo.telemetry.GpuInfo.captureFromGl()); // no-op après la 1re capture
     }
 }

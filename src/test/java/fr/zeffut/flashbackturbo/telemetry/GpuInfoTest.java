@@ -16,6 +16,13 @@ class GpuInfoTest {
     }
 
     @Test
+    void captureWithoutGraphicsContextIsSafe() {
+        assertDoesNotThrow(GpuInfo::captureFromGl);
+        assertDoesNotThrow(GpuInfo::captureFromGl);
+        assertTrue(GpuInfo.snapshot().isEmpty());
+    }
+
+    @Test
     void snapshotContainsVendorAndRendererOnceSet() {
         GpuInfo.setForTest("NVIDIA Corporation", "NVIDIA GeForce RTX 3070/PCIe/SSE2");
         Map<String, Object> p = GpuInfo.snapshot();
