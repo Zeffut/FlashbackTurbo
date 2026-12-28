@@ -3,11 +3,7 @@ package fr.zeffut.flashbackturbo.telemetry;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Holder best-effort du vendor/renderer GL de Minecraft. Rempli une seule fois depuis le thread
- * client (END_CLIENT_TICK, où le contexte GL est courant) via {@link #captureFromGl}. Si jamais
- * rempli, {@link #snapshot()} renvoie une map vide → les propriétés sont omises de la télémétrie.
- */
+/** Informations GPU facultatives, lues une seule fois sur le thread client. */
 public final class GpuInfo {
 
     private static volatile String vendor;
@@ -15,16 +11,19 @@ public final class GpuInfo {
 
     private GpuInfo() {}
 
-    /** À appeler sur le render thread (contexte GL courant). Best-effort, ne lève jamais. */
+    /** Nom historique : les deux backends exposent les données en cache, sans appel GL. */
     public static void captureFromGl() {
-        if (vendor != null) return; // déjà capturé
+        if (vendor != null) return;
+        vendor = ""; // Une seule tentative, même si le périphérique est indisponible.
         try {
-            String v = org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_VENDOR);
-            String r = org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_RENDERER);
+            var device = com.mojang.blaze3d.systems.RenderSystem.tryGetDevice();
+            if (device == null) return;
+            var info = device.getDeviceInfo();
+            String v = info.vendorName();
+            renderer = info.name();
             vendor = v == null ? "" : v;
-            renderer = r == null ? "" : r;
-        } catch (Throwable t) {
-            vendor = ""; renderer = "";
+        } catch (Throwable ignored) {
+            // La télémétrie ne doit jamais interrompre le tick client.
         }
     }
 
